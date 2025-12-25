@@ -1,0 +1,92 @@
+﻿<style>
+    .filter-panel {
+        position: fixed;
+        top: 0;
+        right: -350px;
+        width: 300px;
+        height: 100%;
+        background: #fff;
+        box-shadow: -3px 0 10px rgba(0,0,0,0.1);
+        padding: 20px;
+        transition: right 0.3s ease;
+        z-index: 9999;
+    }
+
+        .filter-panel.open {
+            right: 0;
+        }
+</style>
+
+
+@model HotelManagementSystem.MVC.Models.DTOs.ReservationFilterDTO
+
+<form method="post" asp-controller="ReservationFilter" asp-action="Index" class="p-3 border bg-light" id="filterPanel">
+    <h5>Filtreleme</h5>
+    <div class="mb-2">
+        <label>Misafir Adı</label>
+        <input type="text" name="GuestName" class="form-control" value="@Model?.GuestName" />
+    </div>
+    <div class="mb-2">
+        <label>Giriş Tarihi (Başlangıç)</label>
+        <input type="date" name="StartDateFrom" class="form-control" value="@Model?.StartDateFrom?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="mb-2">
+        <label>Giriş Tarihi (Bitiş)</label>
+        <input type="date" name="StartDateTo" class="form-control" value="@Model?.StartDateTo?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="mb-2">
+        <label>Çıkış Tarihi (Başlangıç)</label>
+        <input type="date" name="EndDateFrom" class="form-control" value="@Model?.EndDateFrom?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="mb-2">
+        <label>Çıkış Tarihi (Bitiş)</label>
+        <input type="date" name="EndDateTo" class="form-control" value="@Model?.EndDateTo?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="mb-2">
+        <label>Durum</label>
+        <select name="Status" class="form-select">
+            <select name="Status" class="form-select">
+                @{
+                    var statusList = new[] { "Rezervasyon", "Giriş Yapıldı", "Çıkış Yapıldı", "İptal Edildi" };
+                    foreach (var s in statusList)
+                    {
+                        <option value="@s" selected="@(Model?.Status == s ? "selected" : null)">@s</option>
+                    }
+                }
+            </select>
+        </select>
+    </div>
+    <input type="hidden" name="UserId" value="1" />
+    <button type="submit" class="btn btn-primary mt-2">Filtrele</button>
+</form>
+
+
+<script>
+        function toggleFilterPanel() {
+        const panel = document.getElementById("filterPanel");
+        panel.classList.toggle("d-none");
+    }
+
+    async function applyFilter(e) {
+        e.preventDefault();
+
+        const form = document.getElementById('filterForm');
+        const data = Object.fromEntries(new FormData(form).entries());
+        data.UserId = 1; // Geçici olarak sabit
+
+        const response = await fetch('/api/Reservation/overview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            const result = await response.json();
+            // TODO: Sayfa DOM’unu dinamik olarak güncelle
+            console.log("Filtreli veri:", result);
+            location.reload(); // Şimdilik reload
+        } else {
+            alert("Filtreleme başarısız.");
+        }
+    }
+</script>

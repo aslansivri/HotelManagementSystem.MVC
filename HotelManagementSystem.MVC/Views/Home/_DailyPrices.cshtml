@@ -1,0 +1,72 @@
+﻿@model HotelManagementSystem.MVC.Models.DTOs.ReservationDetailDto
+
+@{
+    var days = (Model.CheckOut.Date - Model.CheckIn.Date).Days;
+    var dailyPrice = Model.DailyPrice;
+    var vatRate = 0.10m;
+    var taxRate = 0.20m;
+    var rows = new List<dynamic>();
+
+    for (int i = 0; i < days; i++)
+    {
+        var date = Model.CheckIn.Date.AddDays(i);
+        var vat = dailyPrice * vatRate;
+        var tax = dailyPrice * taxRate;
+        var total = dailyPrice;
+        rows.Add(new { Date = date, Price = dailyPrice, VAT = vat, Tax = tax, Total = total });
+    }
+
+    var vatTotal = rows.Sum(r => (decimal)r.VAT);
+    var taxTotal = rows.Sum(r => (decimal)r.Tax);
+    var grandTotal = rows.Sum(r => (decimal)r.Total);
+}
+
+<div class="card shadow-sm border-0 rounded-4 bg-light p-4">
+    <h5 class="mb-3">Günlük Fiyat Detayları</h5>
+
+    <table class="table table-bordered table-hover table-striped rounded">
+        <thead class="table-primary text-center">
+            <tr>
+                <th>Tarih</th>
+                <th>Oda No</th>
+                <th>Oda Tipi</th>
+                <th>Fiyat Tipi</th>
+                <th>Konaklama Türü</th>
+                <th>Fiyat</th>
+                <th>KDV %10</th>
+                <th>Konaklama Vergisi %20</th>
+                <th>Toplam</th>
+            </tr>
+        </thead>
+        <tbody class="text-center">
+            @foreach (var row in rows)
+            {
+                <tr>
+                    <td>@row.Date.ToString("dd.MM.yyyy")</td>
+                    <td>@Model.RoomNumber</td>
+                    <td>@Model.RoomType</td>
+                    <td>Ana Fiyat</td>
+                    <td>Sadece Oda</td>
+                    <td>@row.Price.ToString("C")</td>
+                    <td>@row.VAT.ToString("C") <span class="text-muted">(fiyata dahil)</span></td>
+                    <td>@row.Tax.ToString("C") <span class="text-muted">(fiyata dahil)</span></td>
+                    <td class="text-success fw-bold">@row.Total.ToString("C")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot class="text-end">
+            <tr>
+                <td colspan="8"><strong>KDV Toplamı (%10):</strong></td>
+                <td>@vatTotal.ToString("C")</td>
+            </tr>
+            <tr>
+                <td colspan="8"><strong>Konaklama Vergisi (%20):</strong></td>
+                <td>@taxTotal.ToString("C")</td>
+            </tr>
+            <tr>
+                <td colspan="8"><strong>Genel Toplam:</strong></td>
+                <td class="text-success fw-bold">@grandTotal.ToString("C")</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>

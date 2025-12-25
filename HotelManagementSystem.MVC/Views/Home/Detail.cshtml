@@ -1,0 +1,268 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@model HotelManagementSystem.MVC.Models.DTOs.ReservationDetailDto
+
+@if (Model == null)
+{
+    <p>Veri bulunamadı.</p>
+    return;
+}
+
+<div class="reservation-detail-container" style="display: flex; gap: 20px; font-family: sans-serif;">
+    <!-- Sol Panel -->
+    <div style="width: 300px; background: #f8f9fa; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
+        <h3 style="margin-bottom: 5px;">@Model.GuestName</h3>
+        <p style="color: #666; font-size: 14px;">#@Model.Id</p>
+
+        <span style="display: inline-block; background: @(Model.IsCheckedOut ? "#6c757d" : Model.IsCheckedIn ? "#28a745" : "#ffc107"); color: white; padding: 4px 10px; border-radius: 20px; font-size: 12px; margin-bottom: 10px;">
+            @(Model.IsCheckedOut ? "Çıkış yapıldı" : Model.IsCheckedIn ? "Giriş yapıldı" : "Bekleniyor")
+        </span>
+
+        <p><strong>Kanal:</strong> Otel</p>
+        <p><strong>Oda Belirteci:</strong> @Model.RoomNumber</p>
+        <p><strong>Giriş Tarihi:</strong> @Model.CheckIn.ToString("dd MMM yyyy, ddd HH:mm")</p>
+        <p><strong>Çıkış Tarihi:</strong> @Model.CheckOut.ToString("dd MMM yyyy, ddd HH:mm")</p>
+        <hr />
+        <!-- Giriş/Çıkış Butonları -->
+        <div style="margin-top: 15px; display: flex; gap: 10px;">
+            @if (!Model.IsCheckedIn)
+            {
+                <button id="checkinButton" class="btn btn-success" style="flex: 1;">Giriş Yap</button>
+            }
+            @if (Model.IsCheckedIn && !Model.IsCheckedOut)
+            {
+                <button id="checkoutButton" class="btn btn-warning" style="flex: 1;">Çıkış Yap</button>
+            }
+        </div>
+
+       
+
+        <hr />
+
+        <p><strong>₺@Model.TotalPrice</strong> TOPLAM</p>
+        <p><strong>₺@Model.Payments?.Sum(p => p.Amount).ToString("N2")</strong> ÖDENEN TUTAR</p>
+
+        <button style="margin-top: 10px; padding: 8px 12px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Erken Çıkış Yap</button>
+        <br /><br />
+        
+    </div>
+
+    <!-- Sag Panel -->
+    <div style="flex: 1; background: white; padding: 20px; border-radius: 10px;">
+        <!-- Sekmeler -->
+        <div style="border-bottom: 1px solid #ccc; margin-bottom: 20px;">
+            <button onclick="loadTab('GeneralInfo', @Model.Id)" style="margin-right: 10px; padding: 10px; border: none; background: transparent; border-bottom: 2px solid #007bff; font-weight: bold; cursor: pointer;">Genel bilgiler</button>
+            <button onclick="loadTab('DailyPrices', @Model.Id)" style="margin-right: 10px; padding: 10px; border: none; background: transparent; cursor: pointer;">Günlük Fiyatlar</button>
+            <button onclick="loadTab('Payments', @Model.Id)" style="margin-right: 10px; padding: 10px; border: none; background: transparent; cursor: pointer;">Ödemeler</button>
+            <button style="margin-right: 10px; padding: 10px; border: none; background: transparent; cursor: pointer;">Notlar</button>
+        </div>
+
+        <div id="tabContent">
+            <!-- AJAX ile yüklenecek alan -->
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+    <script>
+        $(function () {
+            loadTab('GeneralInfo', @Model.Id);
+
+            // Giriş Yap butonu işlevi
+            $('#checkinButton').click(function() {
+                performCheckIn(@Model.Id);
+            });
+
+            // Çıkış Yap butonu işlevi
+            $('#checkoutButton').click(function() {
+                performCheckOut(@Model.Id);
+            });
+        });
+
+        function loadTab(partialName, resId) {
+            $("#tabContent").html("Yükleniyor...");
+            $.get(`/Home/${partialName}?reservationId=${resId}`, function (html) {
+                console.log("YANIT:", html);
+                $("#tabContent").html(html);
+            });
+        }
+        async function performCheckIn(reservationId) {
+            if (!confirm('Giriş işlemini onaylıyor musunuz?')) return;
+
+            try {
+                const response = await fetch(`http://localhost:5123/api/Reservation/checkin/${reservationId}`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    alert("Giriş başarılı!");
+                    location.reload(); // Sayfayı yenile
+                } else {
+                    throw new Error(await response.text());
+                }
+            } catch (error) {
+                console.error("Giriş işlemi sırasında hata:", error);
+                alert("Giriş başarısız: " + error.message);
+            }
+        }
+
+        async function performCheckOut(reservationId) {
+            if (!confirm('Çıkış işlemini onaylıyor musunuz?')) return;
+
+            try {
+                const response = await fetch(`http://localhost:5123/api/Reservation/checkout/${reservationId}`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    alert("Çıkış başarılı!");
+                    location.reload(); // Sayfayı yenile
+                } else {
+                    throw new Error(await response.text());
+                }
+            } catch (error) {
+                console.error("Çıkış işlemi sırasında hata:", error);
+                alert("Çıkış başarısız: " + error.message);
+            }
+        }
+    </script>
+}
+      
+
+
+
+<style>
+    .reservation-wrapper {
+        display: flex;
+        gap: 30px;
+        font-family: 'Segoe UI', sans-serif;
+        margin: 40px auto;
+        max-width: 1000px;
+    }
+
+    .reservation-sidebar {
+        width: 250px;
+        background: #f9f9f9;
+        padding: 20px;
+        border-radius: 10px;
+        border: 1px solid #ddd;
+    }
+
+        .reservation-sidebar h3 {
+            margin: 0 0 5px;
+            font-size: 20px;
+        }
+
+        .reservation-sidebar .code {
+            font-size: 14px;
+            color: gray;
+            margin-bottom: 10px;
+        }
+
+    .status {
+        font-size: 14px;
+        font-weight: bold;
+        padding: 4px 8px;
+        border-radius: 4px;
+        display: inline-block;
+        margin-bottom: 15px;
+    }
+
+        .status.checked-in {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .status.pending {
+            background-color: #ffc107;
+            color: black;
+        }
+
+    .sidebar-info p {
+        font-size: 14px;
+        margin: 4px 0;
+    }
+
+    .sidebar-buttons {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .reservation-main {
+        flex: 1;
+        background: #fff;
+        padding: 25px;
+        border-radius: 10px;
+        border: 1px solid #ddd;
+    }
+
+        .reservation-main h2 {
+            margin-bottom: 20px;
+            font-size: 22px;
+        }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+    }
+
+        .form-grid label {
+            font-weight: bold;
+            font-size: 14px;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .form-grid input,
+        .form-grid textarea {
+            width: 100%;
+            padding: 8px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background: #f1f1f1;
+        }
+
+        .form-grid textarea {
+            resize: none;
+            height: 80px;
+        }
+
+    .bottom-buttons {
+        margin-top: 30px;
+        display: flex;
+        gap: 10px;
+    }
+
+    .btn {
+        padding: 10px 15px;
+        font-size: 14px;
+        font-weight: bold;
+        border: none;
+        border-radius: 5px;
+        text-decoration: none;
+        text-align: center;
+        color: white;
+    }
+
+        .btn.green {
+            background-color: #28a745;
+        }
+
+        .btn.orange {
+            background-color: #fd7e14;
+        }
+
+        .btn.blue {
+            background-color: #007bff;
+        }
+
+        .btn.gray {
+            background-color: #6c757d;
+        }
+</style>

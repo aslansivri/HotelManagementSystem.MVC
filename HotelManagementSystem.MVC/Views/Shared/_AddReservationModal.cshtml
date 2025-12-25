@@ -1,0 +1,415 @@
+﻿
+@model HotelManagementSystem.MVC.Models.DTOs.ReservationCreateDTO
+
+<div class="modal fade" id="addReservationModal" tabindex="-1" aria-labelledby="addReservationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content rounded shadow-sm">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">Yeni Rezervasyon</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <form id="reservationForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Giriş Tarihi</label>
+                            <input type="date" class="form-control" name="StartDate" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Çıkış Tarihi</label>
+                            <input type="date" class="form-control" name="EndDate" required />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Oda Tipi</label>
+                            <select class="form-select" id="roomTypeSelect" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Oda Numarası</label>
+                            <select class="form-select" name="RoomId" id="roomNumberSelect" required>
+                                <option value="">Seçiniz</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label">Fiyat Türü</label>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="priceSwitch" checked>
+                                <label class="form-check-label" for="priceSwitch">Günlük Fiyat</label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Günlük Fiyat</label>
+                            <input type="number" step="0.01" class="form-control" name="DailyPrice" id="dailyPriceInput" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Toplam Fiyat</label>
+                            <input type="number" step="0.01" class="form-control" name="TotalPrice" id="totalPriceInput" disabled />
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label">Misafir Seç</label>
+                            <div class="input-group">
+                                <select id="guestSelect" class="form-select" required>
+                                    <option value="">Seçiniz</option>
+                                </select>
+                                <button class="btn btn-outline-primary" type="button" id="openGuestModalBtn">Yeni Ekle</button>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Ad</label>
+                            <input type="text" class="form-control" id="guestFirstName" readonly />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Soyad</label>
+                            <input type="text" class="form-control" id="guestLastName" readonly />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">TC / Kimlik No</label>
+                            <input type="text" class="form-control" id="guestNationalId" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Telefon</label>
+                            <input type="text" class="form-control" id="guestPhone" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">E-Posta</label>
+                            <input type="email" class="form-control" id="guestEmail" readonly />
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                <button class="btn btn-primary" id="submitReservationBtn">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Guest Ekleme Modalı -->
+<div class="modal fade" id="guestModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">Yeni Misafir Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Ad</label>
+                        <input type="text" class="form-control" id="newGuestFirstName" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Soyad</label>
+                        <input type="text" class="form-control" id="newGuestLastName" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">TC / Kimlik No</label>
+                        <input type="text" class="form-control" id="newGuestNationalId" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Telefon</label>
+                        <input type="text" class="form-control" id="newGuestPhone" />
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label">E-Posta</label>
+                        <input type="email" class="form-control" id="newGuestEmail" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                <button class="btn btn-primary" id="addGuestBtn">Ekle</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="errorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">Hata!</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <p id="errorModalMessage"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tamam</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Oda verilerini yükle
+        loadRoomData();
+
+        // Misafir listesini yükle
+        loadGuests();
+
+        // Fiyat switch event
+        document.getElementById('priceSwitch').addEventListener('change', togglePriceInputs);
+
+        // Modal açma butonu
+        document.getElementById('openGuestModalBtn').addEventListener('click', function() {
+            $('#guestModal').modal('show');
+        });
+
+        // Misafir ekleme butonu
+        document.getElementById('addGuestBtn').addEventListener('click', addNewGuest);
+
+        // Rezervasyon gönderme butonu
+        document.getElementById('submitReservationBtn').addEventListener('click', submitReservation);
+
+            document.getElementById('guestSelect').addEventListener('change', function () {
+        const selectedGuestId = parseInt(this.value);
+        const selectedGuest = guests.find(g => g.id === selectedGuestId);
+
+        if (selectedGuest) {
+            document.getElementById('guestFirstName').value = selectedGuest.firstName || '';
+            document.getElementById('guestLastName').value = selectedGuest.lastName || '';
+            document.getElementById('guestNationalId').value = selectedGuest.nationalId || '';
+            document.getElementById('guestPhone').value = selectedGuest.phone || '';
+            document.getElementById('guestEmail').value = selectedGuest.email || '';
+        } else {
+            // Hiçbir misafir seçilmediyse alanları temizle
+            document.getElementById('guestFirstName').value = '';
+            document.getElementById('guestLastName').value = '';
+            document.getElementById('guestNationalId').value = '';
+            document.getElementById('guestPhone').value = '';
+            document.getElementById('guestEmail').value = '';
+        }
+    });
+    });
+
+    
+    let guests = [];
+
+    async function loadRoomData() {
+        try {
+            const res = await fetch('/Home/GetAllRooms');
+            rooms = await res.json();
+
+            const typeSelect = document.getElementById('roomTypeSelect');
+            const roomTypes = [...new Set(rooms.map(r => r.roomType))];
+
+            typeSelect.innerHTML = '<option value="">Seçiniz</option>';
+            roomTypes.forEach(type => {
+                const opt = document.createElement('option');
+                opt.value = type;
+                opt.textContent = type;
+                typeSelect.appendChild(opt);
+            });
+
+            typeSelect.addEventListener('change', filterRooms);
+        } catch (error) {
+            console.error('Oda verileri yüklenirken hata:', error);
+        }
+    }
+
+    function filterRooms() {
+        const selectedType = document.getElementById('roomTypeSelect').value;
+        const roomSelect = document.getElementById('roomNumberSelect');
+
+        roomSelect.innerHTML = '<option value="">Seçiniz</option>';
+
+        rooms.filter(r => r.roomType === selectedType).forEach(room => {
+            const opt = document.createElement('option');
+            opt.value = room.id;
+            opt.textContent = room.roomNumber;
+            roomSelect.appendChild(opt);
+        });
+    }
+
+    function togglePriceInputs() {
+        const isDaily = document.getElementById('priceSwitch').checked;
+        document.getElementById('dailyPriceInput').disabled = !isDaily;
+        document.getElementById('totalPriceInput').disabled = isDaily;
+    }
+
+    async function loadGuests() {
+        try {
+            const res = await fetch('http://localhost:5123/api/Guest');
+            guests = await res.json();
+
+            const guestSelect = document.getElementById('guestSelect');
+            guestSelect.innerHTML = '<option value="">Seçiniz</option>';
+
+            guests.forEach(guest => {
+                const opt = document.createElement('option');
+                opt.value = guest.id;
+                opt.textContent = `${guest.firstName} ${guest.lastName}`;
+                guestSelect.appendChild(opt);
+            });
+        } catch (error) {
+            console.error('Misafir verileri yüklenirken hata:', error);
+        }
+    }
+
+    async function addNewGuest() {
+        const guestData = {
+            firstName: document.getElementById('newGuestFirstName').value,
+            lastName: document.getElementById('newGuestLastName').value,
+            nationalId: document.getElementById('newGuestNationalId').value,
+            phone: document.getElementById('newGuestPhone').value,
+            email: document.getElementById('newGuestEmail').value
+        };
+
+        try {
+            const response = await fetch('http://localhost:5123/api/Guest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(guestData)
+            });
+
+            if (response.ok) {
+                const newGuest = await response.json();
+
+                // Dropdown'a ekle
+                const guestSelect = document.getElementById('guestSelect');
+                const opt = document.createElement('option');
+                opt.value = newGuest.id;
+                opt.textContent = `${newGuest.firstName} ${newGuest.lastName}`;
+                opt.selected = true;
+                guestSelect.appendChild(opt);
+
+                // Form alanlarını doldur
+                document.getElementById('guestFirstName').value = newGuest.firstName;
+                document.getElementById('guestLastName').value = newGuest.lastName;
+                document.getElementById('guestNationalId').value = newGuest.nationalId;
+                document.getElementById('guestPhone').value = newGuest.phone || '';
+                document.getElementById('guestEmail').value = newGuest.email || '';
+
+                // Modal'ı kapat
+                $('#guestModal').modal('hide');
+
+                // Formu temizle
+                document.getElementById('newGuestFirstName').value = '';
+                document.getElementById('newGuestLastName').value = '';
+                document.getElementById('newGuestNationalId').value = '';
+                document.getElementById('newGuestPhone').value = '';
+                document.getElementById('newGuestEmail').value = '';
+            } else {
+                throw new Error('Misafir eklenemedi');
+            }
+        } catch (error) {
+            console.error('Misafir eklenirken hata:', error);
+            alert('Misafir eklenirken bir hata oluştu');
+        }
+    }
+
+        // Hata mesajı gösterme fonksiyonu
+    function showError(message) {
+        // Error modal elementlerini seç
+        const errorModal = document.getElementById('errorModal');
+        const errorMessage = document.getElementById('errorModalMessage');
+
+        // Modal içeriğini güncelle
+        errorMessage.textContent = message;
+
+        // Bootstrap modalını başlat ve göster
+        const modal = new bootstrap.Modal(errorModal);
+        modal.show();
+    }
+     
+
+        async function submitReservation() {
+        // Tarih kontrolleri
+        const startDate = new Date(document.querySelector('input[name="StartDate"]').value);
+        const endDate = new Date(document.querySelector('input[name="EndDate"]').value);
+        const roomId = parseInt(document.getElementById('roomNumberSelect').value);
+
+        // Sistem tarihini al
+        const systemDate = new Date('@ViewBag.SystemDate');
+        systemDate.setHours(0, 0, 0, 0); // Saat bilgisini sıfırla
+
+        // Geçmiş tarih kontrolü
+        if (startDate < systemDate) {
+            showError(`Sistem tarihinden (${systemDate.toLocaleDateString('tr-TR')}) önceye rezervasyon yapılamaz!`);
+            return;
+        }
+
+        // Tarih sıralaması kontrolü
+        if (endDate <= startDate) {
+            showError("Çıkış tarihi giriş tarihinden sonra olmalıdır!");
+            return;
+        }
+
+        // Fiyat kontrolleri
+        const dailyPrice = parseFloat(document.getElementById('dailyPriceInput').value);
+        const totalPrice = parseFloat(document.getElementById('totalPriceInput').value);
+
+        if (isNaN(dailyPrice) && isNaN(totalPrice)) {
+            showError("Lütfen geçerli bir fiyat giriniz!");
+            return;
+        }
+
+        // Çakışma kontrolü
+        try {
+            const conflictResponse = await fetch('http://localhost:5123/api/Reservation/check-conflict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roomId: roomId,
+                    startDate: startDate.toISOString(),
+                    endDate: endDate.toISOString()
+                })
+            });
+
+            if (!conflictResponse.ok) {
+                const error = await conflictResponse.json();
+                throw new Error(error.message || "Rezervasyon çakışması oluştu");
+            }
+        } catch (error) {
+            showError(error.message);
+            return;
+        }
+
+
+        // Form verilerini hazırla
+        const formData = {
+            StartDate: startDate.toISOString().split('T')[0],
+            EndDate: endDate.toISOString().split('T')[0],
+            RoomId: roomId,
+            DailyPrice: isNaN(dailyPrice) ? null : dailyPrice,
+            TotalPrice: isNaN(totalPrice) ? null : totalPrice,
+            GuestId: document.getElementById('guestSelect').value,
+            GuestFirstName: document.getElementById('guestFirstName').value,
+            GuestLastName: document.getElementById('guestLastName').value,
+            GuestNationalId: document.getElementById('guestNationalId').value,
+            GuestPhone: document.getElementById('guestPhone').value || null,
+            GuestEmail: document.getElementById('guestEmail').value || null,
+            UserId: 1
+        };
+
+        // Rezervasyonu gönder
+        try {
+            const response = await fetch('http://localhost:5123/api/Reservation/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.message || "Rezervasyon oluşturulamadı");
+            }
+
+            alert("Rezervasyon başarıyla oluşturuldu!");
+            $('#addReservationModal').modal('hide');
+            location.reload();
+        } catch (error) {
+            showError(error.message);
+        }
+    }
+    
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

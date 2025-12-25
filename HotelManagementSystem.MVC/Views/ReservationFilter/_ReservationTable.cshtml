@@ -1,0 +1,28 @@
+﻿@using HotelManagementSystem.MVC.Models.DTOs
+@model List<ReservationListDTO>
+
+<table class="table table-bordered table-hover">
+    <thead>
+        <tr>
+            <th>Misafir</th>
+            <th>Giriş</th>
+            <th>Çıkış</th>
+            <th>Toplam</th>
+            <th>Ödenen</th>
+            <th>Durum</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.GuestFullName</td>
+                <td>@item.StartDate.ToShortDateString()</td>
+                <td>@item.EndDate.ToShortDateString()</td>
+                <td>@item.TotalPrice ₺</td>
+                <td>@item.PaidAmount ₺</td>
+                <td><span class="badge bg-secondary">@item.Status</span></td>
+            </tr>
+        }
+    </tbody>
+</table>

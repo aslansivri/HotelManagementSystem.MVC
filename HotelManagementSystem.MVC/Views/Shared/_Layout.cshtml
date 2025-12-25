@@ -1,0 +1,80 @@
+﻿
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <title>Otel Yönetim Sistemi</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body style="padding-bottom: 60px;">
+
+    <!-- Header -->
+    <header class="bg-dark text-white py-2 px-4 d-flex justify-content-between align-items-center">
+        <h4 class="m-0">Otel Yönetim Sistemi</h4>
+
+        <nav class="d-flex align-items-center">
+            
+                <span class="me-3">
+                    Hoş geldiniz, 
+                </span>
+                <a href="/Home/Index" class="btn btn-outline-light btn-sm mx-1">Takvim</a>
+                <a href="/ReservationFilter/Index" class="btn btn-outline-light btn-sm mx-1">Rezervasyonlar</a>
+                <button class="btn btn-outline-success btn-sm mx-1" onclick="openNewReservationModal()">Yeni Rezervasyon</button>
+               
+            
+            
+        </nav>
+    </header>
+
+    <!-- Sayfa İçeriği -->
+    <main class="container mt-3">
+        @RenderBody()
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light text-center py-2 fixed-bottom border-top">
+        <span><strong>Sistem Tarihi:</strong> @ViewBag.SystemDate</span>
+        <button class="btn btn-warning btn-sm ms-3" onclick="closeSystemDay()">Günü Kapat</button>
+    </footer>
+
+    
+    <!-- Modal Partial -->
+    @await Html.PartialAsync("_AddReservationModal", new HotelManagementSystem.MVC.Models.DTOs.ReservationCreateDTO())
+
+    <!-- Script -->
+    <script>
+        
+        function openNewReservationModal() {
+            $('#addReservationModal').modal('show');
+        }
+
+        async function closeSystemDay() {
+            const confirmed = confirm("Günü kapatmak istediğinize emin misiniz?");
+            if (!confirmed) return;
+
+            try {
+                const response = await fetch('http://localhost:5123/api/SystemDate/endofday', {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    alert("Gün başarıyla kapatıldı.");
+                    location.reload();
+                } else {
+                    const err = await response.text();
+                    alert("Kapatma işlemi başarısız: " + err);
+                }
+            } catch (error) {
+                alert("İşlem sırasında hata oluştu: " + error.message);
+            }
+        }
+    </script>
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

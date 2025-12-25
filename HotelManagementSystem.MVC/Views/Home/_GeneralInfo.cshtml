@@ -1,0 +1,36 @@
+﻿@model HotelManagementSystem.MVC.Models.DTOs.ReservationDetailDto
+
+<div class="info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+    <div>
+        <label>Giriş Tarihi</label>
+        <input type="text" value="@Model.CheckIn.ToString("yyyy-MM-dd")" readonly class="form-control" />
+    </div>
+    <div>
+        <label>Giriş Saati</label>
+        <input type="text" value="14:00" readonly class="form-control" />
+    </div>
+    <div>
+        <label>Çıkış Tarihi</label>
+        <input type="date" value="@Model.CheckOut.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div>
+        <label>Çıkış Saati</label>
+        <input type="text" value="11:00" readonly class="form-control" />
+    </div>
+    <div>
+        <label>Yetişkin</label>
+        <input type="number" class="form-control" />
+    </div>
+    <div>
+        <label>Çocuk</label>
+        <input type="number" class="form-control" />
+    </div>
+    <div>
+        <label>Satılan Oda Tipi</label>
+        <input type="text" value="@Model.RoomType" readonly class="form-control" />
+    </div>
+    <div>
+        <label>Verilen Oda Tipi</label>
+        <input type="text" value="@Model.RoomType" readonly class="form-control" />
+    </div>
+</div>

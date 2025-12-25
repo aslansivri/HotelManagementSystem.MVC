@@ -1,0 +1,126 @@
+﻿@model HotelManagementSystem.MVC.Models.DTOs.ReservationDetailDto
+
+@{
+    var days = (Model.CheckOut - Model.CheckIn).Days;
+}
+
+<div class="mb-3">
+    <button class="btn btn-success" onclick="openPaymentModal(@Model.Id)">Ödeme Ekle</button>
+    <button class="btn btn-warning" onclick="openPaymentModal(@Model.Id, @Model.Balance)">Bakiyeyi Sıfırla</button>
+</div>
+
+<!-- Ödeme Tablosu -->
+<table class="table table-bordered table-striped rounded shadow-sm bg-white">
+    <thead class="table-dark">
+        <tr>
+            <th>Tarih</th>
+            <th>Tutar</th>
+            <th>Açıklama</th>
+        </tr>
+    </thead>
+    <tbody>
+        @* Sistem tarafından hesaplanan her gün için konaklama bedeli *@
+        @for (int i = 0; i < days; i++)
+        {
+            var tarih = Model.CheckIn.AddDays(i);
+            <tr>
+                <td>@tarih.ToString("dd.MM.yyyy")</td>
+                <td class="text-success">₺@Model.DailyPrice.ToString("N2")</td>
+                <td>Konaklama Bedeli</td>
+            </tr>
+        }
+
+        @* Kullanıcı ödemeleri *@
+        @if (Model.Payments != null && Model.Payments.Any())
+        {
+            foreach (var payment in Model.Payments)
+            {
+                <tr>
+                    <td>@payment.PaymentDate.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td class="text-danger">-₺@payment.Amount.ToString("N2")</td>
+                    <td>@payment.Description</td>
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="3" class="text-center text-muted">Henüz ödeme yapılmamış.</td>
+            </tr>
+        }
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="2" class="text-end fw-bold">Kalan Bakiye:</td>
+            <td class="fw-bold @(Model.Balance == 0 ? "text-success" : "text-danger")">₺@Model.Balance.ToString("N2")</td>
+        </tr>
+    </tfoot>
+</table>
+
+<!-- Ödeme Ekle Modal -->
+<div class="modal fade" id="paymentModal" tabindex="-1" aria-labelledby="paymentModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="paymentModalLabel">Ödeme Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="paymentReservationId" />
+                <div class="mb-3">
+                    <label for="paymentAmount" class="form-label">Tutar</label>
+                    <input type="number" class="form-control" id="paymentAmount" placeholder="₺0,00">
+                </div>
+                <div class="mb-3">
+                    <label for="paymentDescription" class="form-label">Açıklama</label>
+                    <textarea class="form-control" id="paymentDescription" rows="2" placeholder="İsteğe bağlı not"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-success" onclick="submitPayment()">Ödeme Yap</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openPaymentModal(reservationId, amount = null) {
+        $('#paymentReservationId').val(reservationId);
+        $('#paymentAmount').val(amount !== null ? amount.toFixed(2) : '');
+        $('#paymentDescription').val('');
+        $('#paymentModal').modal('show');
+    }
+
+    async function submitPayment() {
+        const reservationId = $('#paymentReservationId').val();
+        const amount = parseFloat($('#paymentAmount').val());
+        const description = $('#paymentDescription').val();
+
+        if (!amount || amount <= 0) {
+            alert("Geçerli bir tutar giriniz.");
+            return;
+        }
+
+        const dto = {
+            reservationId: parseInt(reservationId),
+            amount: amount,
+            description: description,
+            paymentDate: new Date().toISOString()
+        };
+
+        const response = await fetch('http://localhost:5123/api/payment/add', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dto)
+        });
+
+        if (response.ok) {
+            $('#paymentModal').modal('hide');
+            alert("Ödeme başarılı.");
+            loadTab('Payments', reservationId); // Yeniden yükle
+        } else {
+            alert("Ödeme sırasında hata oluştu.");
+        }
+    }
+</script>

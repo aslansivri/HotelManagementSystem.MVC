@@ -1,0 +1,603 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@using System.Text.Json
+@using HotelManagementSystem.MVC.Models.DTOs
+@model List<HotelManagementSystem.MVC.Models.DTOs.RoomCalendarDto>
+
+
+
+@await Html.PartialAsync("_AddReservationModal", new ReservationCreateDTO())
+
+<h2>Otel Rezervasyon Takvimi</h2>
+<p><strong>Sistem Tarihi:</strong> @ViewBag.SystemDate</p>
+<div style="margin-bottom: 10px; display: flex; justify-content: center; align-items: center; gap: 10px;">
+    <form method="get" asp-action="Index">
+        <input type="hidden" name="startDate" value="@DateTime.Parse(ViewBag.StartDate).AddDays(-7).ToString("yyyy-MM-dd")" />
+        <button type="submit" class="btn btn-sm btn-outline-primary">← Geri</button>
+    </form>
+    <strong>@DateTime.Parse(ViewBag.StartDate).ToString("dd.MM.yyyy")</strong>
+    <form method="get" asp-action="Index">
+        <input type="hidden" name="startDate" value="@DateTime.Parse(ViewBag.StartDate).AddDays(7).ToString("yyyy-MM-dd")" />
+        <button type="submit" class="btn btn-sm btn-outline-primary">İleri →</button>
+    </form>
+</div>
+
+<!-- TAKVIM GRID YAPISI -->
+<div class="grid-container">
+    <div class="header-cell">Oda No</div>
+    @for (var i = 0; i < 13; i++)
+    {
+        var date = DateTime.Parse(ViewBag.StartDate).AddDays(i);
+        <div class="header-cell" style="grid-column: span 2;">@date.ToString("dd.MM")</div>
+    }
+
+    @for (int roomIndex = 0; roomIndex < Model.Count; roomIndex++)
+    {
+        var room = Model[roomIndex];
+        var rowStart = roomIndex + 2;
+        <div class="room-cell" style="grid-row:@rowStart; grid-column:1;">@room.roomNumber</div>
+
+        @for (int day = 0; day < 26; day++)
+        {
+            var isFirstHalf = day % 2 == 0;
+            var date = DateTime.Parse(ViewBag.StartDate).AddDays(day / 2);
+            var cellClass = isFirstHalf ? "empty-cell day-start" : "empty-cell";
+            var extraClass = (date == DateTime.Today) ? " today-highlight" : "";
+            var combinedClass = $"{cellClass} available {extraClass}";
+
+            <div class="@combinedClass"
+                 data-roomid="@room.RoomId"
+                 data-roomnumber="@room.roomNumber"
+                 data-roomtype="@room.RoomType"
+                 data-date="@date.ToString("yyyy-MM-dd")"
+                 onclick="openReservationModal(this)"
+                 style="grid-row:@rowStart; grid-column:@(day + 2);">
+            </div>
+        }
+
+        @foreach (var res in room.reservations)
+        {
+            var startDate = res.Start;
+            var endDate = res.End;
+            var startIndex = (startDate - DateTime.Parse(ViewBag.StartDate)).Days;
+            var endIndex = (endDate - DateTime.Parse(ViewBag.StartDate)).Days;
+
+            var columnStart = (startIndex * 2) + 3;
+            var columnEnd = (endIndex * 2) + 3;
+            var safeStart = Math.Max(columnStart, 2);
+            var safeSpan = Math.Min(columnEnd, 28) - safeStart;
+            var colorClass = res.IsCheckedIn && res.IsCheckedOut ? "checkedout" : res.IsCheckedIn ? "checkedin" : "reserved";
+
+            if (columnEnd >= 2 && columnStart < 28)
+            {
+                <div class="reservation-block @colorClass"
+                     draggable="true"
+                     data-id="@res.Id"
+                     data-roomid="@room.RoomId"
+                     data-startdate="@res.Start.ToString("yyyy-MM-dd")"
+                     data-enddate="@res.End.ToString("yyyy-MM-dd")"
+                     style="grid-row:@rowStart; grid-column:@safeStart / span @safeSpan"
+                     onclick="openReservationPopup(@res.Id, '@res.Guest', '@res.Start.ToString("yyyy-MM-ddTHH:mm:ss")', '@res.End.ToString("yyyy-MM-ddTHH:mm:ss")', '@res.IsCheckedIn.ToString().ToLower()', '@res.IsCheckedOut.ToString().ToLower()')">
+                    @res.Guest
+                </div>
+            }
+        }
+    }
+</div>
+
+<!-- Rezervasyon Detay Popup -->
+<div id="popupOverlay" class="fade-popup">
+    <div class="popup-content">
+        <div class="popup-header">
+            <span id="popupGuest" class="guest-name">Misafir Adı</span>
+            <button onclick="closePopup()" class="close-btn">×</button>
+        </div>
+
+        <div class="popup-body">
+            <div class="status-badges">
+                <span id="popupCheckinStatus" class="badge checkin">Giriş yapılmadı</span>
+                <span class="badge channel">Otel</span>
+            </div>
+
+            <div class="date-grid">
+                <div class="date-card">
+                    <div class="label">Giriş Tarihi</div>
+                    <div id="popupStart" class="date-value">30 Nisan</div>
+                </div>
+                <div class="date-card">
+                    <div class="label">Çıkış Tarihi</div>
+                    <div id="popupEnd" class="date-value">3 Mayıs</div>
+                </div>
+            </div>
+
+            <div class="info-cards">
+                <div class="info-card">
+                    <span id="popupNights">3</span> gece
+                </div>
+                <div class="info-card">
+                    <span id="popupGuests">2</span> misafir
+                </div>
+            </div>
+
+            <div class="popup-buttons">
+                <button id="checkinButton" class="action-btn">Giriş Yap</button>
+                <button id="checkoutButton" class="action-btn">Çıkış Yap</button>
+                <button id="detailButton" class="action-btn">Detay</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Onay Modalı -->
+<div id="confirmModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); z-index:10000; justify-content:center; align-items:center;">
+    <div style="background:white; padding:20px; border-radius:10px; width:350px; text-align:center;">
+        <p id="confirmText"></p>
+        <button id="confirmYes" class="btn btn-primary">Evet</button>
+        <button id="confirmNo" class="btn btn-secondary">Hayır</button>
+    </div>
+</div>
+
+<div class="modal fade" id="errorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">Uyarı</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <p id="errorModalMessage"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Tamam</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Hücreye tıklandığında rezervasyon modalını aç
+    function openReservationModal(cell) {
+        const roomId = cell.dataset.roomid;
+        const roomType = cell.dataset.roomtype;
+        const roomNumber = cell.dataset.roomnumber;
+        const startDate = cell.dataset.date;
+
+        // Tarih alanlarını doldur
+        document.querySelector('#addReservationModal input[name="StartDate"]').value = startDate;
+
+        const nextDay = new Date(startDate);
+        nextDay.setDate(nextDay.getDate() + 1);
+        document.querySelector('#addReservationModal input[name="EndDate"]').value = nextDay.toISOString().split("T")[0];
+
+        // Oda tipini seç
+        const roomTypeSelect = document.getElementById('roomTypeSelect');
+        roomTypeSelect.value = roomType;
+
+        // Oda listesini filtrele
+        const event = new Event('change');
+        roomTypeSelect.dispatchEvent(event);
+
+        // Oda numarasını seç
+        setTimeout(() => {
+            document.getElementById('roomNumberSelect').value = roomId;
+        }, 100);
+
+        // Modalı aç
+        $('#addReservationModal').modal('show');
+    }
+
+    // Rezervasyon detay popup'ını aç
+    function openReservationPopup(id, guest, start, end, isCheckedIn, isCheckedOut) {
+        const startDate = new Date(start);
+        const endDate = new Date(end);
+
+        document.getElementById("popupGuest").innerText = guest;
+        document.getElementById("popupStart").innerText = startDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+        document.getElementById("popupEnd").innerText = endDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+
+        const nights = Math.round((endDate - startDate) / (1000 * 60 * 60 * 24));
+        document.getElementById("popupNights").innerText = nights;
+
+        document.getElementById("popupCheckinStatus").innerText = isCheckedIn === "true" ? "Giriş yapıldı" : "Giriş yapılmadı";
+        document.getElementById("popupCheckinStatus").className = "badge " + (isCheckedIn === "true" ? "checkin" : "");
+
+        document.getElementById("checkinButton").style.display = isCheckedIn === "false" ? "inline-block" : "none";
+        document.getElementById("checkoutButton").style.display = (isCheckedIn === "true" && isCheckedOut === "false") ? "inline-block" : "none";
+
+        document.getElementById("checkinButton").onclick = () => performCheckIn(id);
+        document.getElementById("checkoutButton").onclick = () => performCheckOut(id);
+        document.getElementById("detailButton").onclick = () => window.location.href = `/Home/Detail/${id}`;
+
+        const overlay = document.getElementById("popupOverlay");
+        overlay.style.display = "flex";
+    }
+
+    function closePopup() {
+        document.getElementById("popupOverlay").style.display = "none";
+    }
+
+    async function performCheckIn(reservationId) {
+        try {
+            const response = await fetch(`http://localhost:5123/api/Reservation/checkin/${reservationId}`, {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                alert("Giriş başarılı!");
+                closePopup();
+                location.reload();
+            } else {
+                throw new Error(await response.text());
+            }
+        } catch (error) {
+            console.error("Giriş işlemi sırasında hata:", error);
+            alert("Giriş başarısız: " + error.message);
+        }
+    }
+
+    async function performCheckOut(reservationId) {
+        try {
+            const response = await fetch(`http://localhost:5123/api/Reservation/checkout/${reservationId}`, {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                alert("Çıkış başarılı!");
+                closePopup();
+                location.reload();
+            } else {
+                throw new Error(await response.text());
+            }
+        } catch (error) {
+            console.error("Çıkış işlemi sırasında hata:", error);
+            alert("Çıkış başarısız: " + error.message);
+        }
+    }
+
+           // Sistem tarihini al ve formatla
+    const systemDateStr = "@ViewBag.SystemDate"; // MVC'den gelen sistem tarihi
+    const systemDate = new Date(systemDateStr);
+    systemDate.setHours(0, 0, 0, 0); // Saat bilgisini sıfırla
+
+    document.addEventListener('DOMContentLoaded', function() {
+        let draggedReservation = null;
+
+        // 1. DRAG BAŞLANGIÇ - Rezervasyon bloklarını sürüklenebilir yap
+        document.querySelectorAll('.reservation-block').forEach(block => {
+            block.setAttribute('draggable', 'true');
+
+            block.addEventListener('dragstart', function(e) {
+                draggedReservation = {
+                    id: this.dataset.id,
+                    roomId: this.dataset.roomid,
+                    startDate: this.dataset.startdate,
+                    endDate: this.dataset.enddate
+                };
+                e.dataTransfer.setData('text/plain', this.dataset.id);
+                this.style.opacity = '0.4';
+            });
+
+            block.addEventListener('dragend', function() {
+                this.style.opacity = '1';
+            });
+        });
+
+        // 2. DROP HEDEFİ - Hücreler üzerinde sürükleme işlemleri
+        document.querySelectorAll('.empty-cell').forEach(cell => {
+            const cellDate = new Date(cell.dataset.date);
+            cellDate.setHours(0, 0, 0, 0);
+
+            // 2.1. Üzerine geldiğinde
+            cell.addEventListener('dragover', function(e) {
+                e.preventDefault();
+
+                // Geçmiş tarih kontrolü
+                if (cellDate < systemDate) {
+                    this.style.cursor = 'not-allowed';
+                    this.style.backgroundColor = '#ffe6e6'; // Kırmızı renkli uyarı
+                    return;
+                }
+
+                this.classList.add('drop-target');
+                this.style.backgroundColor = '#f0f8ff'; // Mavi renkli hedef
+            });
+
+            // 2.2. Üzerinden ayrıldığında
+            cell.addEventListener('dragleave', function() {
+                this.classList.remove('drop-target');
+                this.style.backgroundColor = '';
+                this.style.cursor = '';
+            });
+
+            // 2.3. Bırakıldığında
+            cell.addEventListener('drop', async function(e) {
+                e.preventDefault();
+                this.classList.remove('drop-target');
+                this.style.backgroundColor = '';
+                this.style.cursor = '';
+
+                if (!draggedReservation) return;
+
+                // 2.3.1. Geçmiş tarih kontrolü
+                if (cellDate < systemDate) {
+                    showError(`Sistem tarihi (${systemDate.toLocaleDateString('tr-TR')}) öncesine taşıma yapılamaz!`);
+                    return;
+                }
+
+                // 2.3.2. Aynı pozisyona bırakma kontrolü
+                if (draggedReservation.roomId == this.dataset.roomid &&
+                    draggedReservation.startDate == this.dataset.date) {
+                    return;
+                }
+
+                try {
+                    // 2.3.3. Rezervasyon detaylarını al
+                    const resDetail = await fetch(`http://localhost:5123/api/Reservation/detail/${draggedReservation.id}`);
+                    if (!resDetail.ok) throw new Error("Rezervasyon bilgisi alınamadı");
+                    const reservation = await resDetail.json();
+
+                    // 2.3.4. Yeni tarih aralığını hesapla
+                    const oldStart = new Date(reservation.checkIn);
+                    const oldEnd = new Date(reservation.checkOut);
+                    const duration = oldEnd - oldStart;
+                    const newStart = new Date(this.dataset.date);
+                    const newEnd = new Date(newStart.getTime() + duration);
+
+                    // 2.3.5. Çakışma kontrolü
+                    const conflictRes = await fetch('http://localhost:5123/api/Reservation/check-conflict', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            roomId: parseInt(this.dataset.roomid),
+                            startDate: newStart.toISOString(),
+                            endDate: newEnd.toISOString(),
+                            excludeReservationId: parseInt(draggedReservation.id)
+                        })
+                    });
+
+                    if (!conflictRes.ok) {
+                        const conflictData = await conflictRes.json();
+                        throw new Error(conflictData.message || "Bu tarihlerde çakışma var!");
+                    }
+
+                    // 2.3.6. Onay modalını göster
+                    showConfirmModal(
+                        draggedReservation.id,
+                        parseInt(this.dataset.roomid),
+                        newStart.toISOString().split('T')[0],
+                        newEnd.toISOString().split('T')[0]
+                    );
+
+                } catch (error) {
+                    showError("Taşıma işlemi başarısız: " + error.message);
+                }
+            });
+        });
+
+        // 3. ONAY MODAL FONKSİYONU
+        function showConfirmModal(resId, roomId, startDate, endDate) {
+            const modal = document.getElementById("confirmModal");
+            const text = document.getElementById("confirmText");
+            const yesBtn = document.getElementById("confirmYes");
+            const noBtn = document.getElementById("confirmNo");
+
+            text.innerHTML = `
+                <p><strong>Rezervasyon Taşıma Onayı</strong></p>
+                <p>Yeni Oda: ${roomId}</p>
+                <p>Yeni Tarih: ${startDate} - ${endDate}</p>
+                <p class="small text-muted">Sistem Tarihi: ${systemDate.toLocaleDateString('tr-TR')}</p>
+            `;
+
+            modal.style.display = "flex";
+
+            yesBtn.onclick = async function() {
+                try {
+                    const response = await fetch("http://localhost:5123/api/Reservation/update", {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            reservationId: parseInt(resId),
+                            newRoomId: parseInt(roomId),
+                            newStartDate: startDate
+                        })
+                    });
+
+                    if (!response.ok) throw new Error(await response.text());
+                    location.reload();
+
+                } catch (error) {
+                    showError("Güncelleme hatası: " + error.message);
+                } finally {
+                    modal.style.display = "none";
+                }
+            };
+
+            noBtn.onclick = function() {
+                modal.style.display = "none";
+            };
+        }
+
+        // 4. HATA GÖSTERME FONKSİYONU
+        function showError(message) {
+            const errorModal = new bootstrap.Modal(document.getElementById('errorModal'));
+            document.getElementById('errorModalMessage').innerHTML = `
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                ${message}
+                <div class="mt-2 small">Sistem Tarihi: ${systemDate.toLocaleDateString('tr-TR')}</div>
+            `;
+            errorModal.show();
+        }
+    });
+</script>
+
+<style>
+    .grid-container {
+        display: grid;
+        grid-template-columns: 100px repeat(26, 40px);
+        grid-auto-rows: 50px;
+        position: relative;
+        margin-top: 20px;
+    }
+
+    .header-cell, .room-cell {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-weight: bold;
+        border: 1px solid #ccc;
+    }
+
+    .header-cell {
+        background: linear-gradient(to bottom, #007bff, #0056b3);
+        color: white;
+    }
+
+    .room-cell {
+        background-color: #343a40;
+        color: white;
+    }
+
+    .empty-cell {
+        border: 1px solid #eee;
+    }
+
+    .day-start {
+        border-left: 2px solid #bbb;
+    }
+
+    .today-highlight {
+        background-color: rgba(255, 255, 0, 0.25);
+    }
+
+    .reservation-block {
+        color: white;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        z-index: 2;
+        height: 30px;
+        margin-top: 10px;
+        box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+        cursor: move;
+        user-select: none;
+        transition: opacity 0.2s;
+    }
+
+    .checkedin {
+        background: linear-gradient(135deg, #17a2b8, #138496);
+    }
+
+    .checkedout {
+        background: linear-gradient(135deg, #fd7e14, #e8590c);
+    }
+
+    .reserved {
+        background: linear-gradient(135deg, #28a745, #218838);
+    }
+
+    #popupOverlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.4);
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+        display: none;
+    }
+
+    .popup-content {
+        background: #fff;
+        border-radius: 10px;
+        width: 350px;
+        padding: 20px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    }
+
+    .popup-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 10px;
+    }
+
+    .status-badges {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 15px;
+    }
+
+    .badge {
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 15px;
+        color: white;
+    }
+
+        .badge.checkin {
+            background: #28a745;
+        }
+
+        .badge.channel {
+            background: #fd7e14;
+        }
+
+    .date-grid {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+
+    .date-card {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 10px;
+        width: 48%;
+    }
+
+    .label {
+        font-size: 12px;
+        color: #777;
+    }
+
+    .info-cards {
+        display: flex;
+        justify-content: space-between;
+        margin: 15px 0;
+    }
+
+    .info-card {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 14px;
+        width: 48%;
+        text-align: center;
+    }
+
+    .popup-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+    }
+
+    .action-btn {
+        padding: 8px 15px;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .empty-cell.drop-target {
+        background-color: #f0f8ff !important;
+        border: 2px dashed #007bff;
+    }
+</style>
